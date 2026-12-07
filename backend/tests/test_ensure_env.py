@@ -149,3 +149,14 @@ def test_real_deploy_pipeline_fills_server_env_from_secrets():
         if key.startswith("SMTP_"):
             assert f"{key}: ${{{{ secrets.{key} }}}}" in deploy, key
             assert key in deploy.split("envs:", 1)[1].splitlines()[0], key
+
+
+def test_deploy_prunes_build_cache_after_rollout():
+    # Regression: her `build --no-cache` deploy'u build cache + dangling image bırakıyordu; sunucu diski
+    # %82'ye dolmuştu (22 GB build cache). Prune, yeni container'lar ayağa kalktıktan SONRA çalışmalı.
+    workflows = Path(__file__).resolve().parents[2] / ".github" / "workflows"
+    text = (workflows / "ci-cd.yml").read_text(encoding="utf-8")
+    deploy = text[text.index("  deploy:"):]
+    assert "docker builder prune -af" in deploy
+    assert "docker image prune -f" in deploy
+    assert deploy.index("docker compose up -d") < deploy.index("docker builder prune")

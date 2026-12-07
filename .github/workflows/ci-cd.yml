@@ -139,6 +139,10 @@ jobs:
             APP_VERSION=$APP_VERSION docker compose build --no-cache
             APP_VERSION=$APP_VERSION docker compose up -d
             docker compose ps
+            # Build --no-cache olduğu için cache tekrar kullanılmaz; her deploy ~GB'larca build cache ve
+            # eski (dangling) image bırakıp diski dolduruyordu. Çalışan container'lara dokunmaz.
+            docker builder prune -af || true
+            docker image prune -f || true
             echo "=== Deployed: $APP_VERSION ==="
 
       # Başarısız deploy sürüm yakmasın diye tag deploy'dan SONRA atılır.
