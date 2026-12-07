@@ -12,7 +12,7 @@ from app.core.config import Settings
 ENV_EXAMPLE = Path(__file__).resolve().parents[2] / ".env.example"
 
 # Keys read by docker compose only, not by the backend Settings.
-COMPOSE_ONLY = {"POSTGRES_USER", "POSTGRES_PASSWORD", "POSTGRES_DB"}
+COMPOSE_ONLY = {"POSTGRES_USER", "POSTGRES_PASSWORD", "POSTGRES_DB", "FRONTEND_PORT"}
 # Keys whose template value is a deliberate placeholder / local-dev value, not the code default.
 DIFFERENT_ON_PURPOSE = {"OPENAI_API_KEY", "DATABASE_URL", "CORS_ORIGINS", "ADMIN_EMAIL", "ADMIN_PASSWORD"}
 
@@ -45,3 +45,12 @@ def test_env_example_matches_the_code_default(key):
         assert float(template) == float(default)
     else:
         assert template == str(default)
+
+
+def test_frontend_port_is_configurable_and_defaults_to_80():
+    """The server runs Caddy (HTTPS) on 80/443 and the frontend on 127.0.0.1:8080 via FRONTEND_PORT.
+    A hardcoded "80:80" would collide with Caddy on the next deploy (git reset --hard)."""
+    compose = (ENV_EXAMPLE.parent / "docker-compose.yml").read_text(encoding="utf-8")
+    assert '"${FRONTEND_PORT:-80}:80"' in compose
+    assert '"80:80"' not in compose
+    assert _env_example()["FRONTEND_PORT"] == "80"

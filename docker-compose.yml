@@ -52,8 +52,10 @@ services:
   frontend:
     build:
       context: ./frontend
+    # FRONTEND_PORT (.env): varsayılan 80. Sunucuda önünde HTTPS reverse proxy (Caddy) varken
+    # 127.0.0.1:8080 yapılır; port 80/443'ü proxy dinler.
     ports:
-      - "80:80"
+      - "${FRONTEND_PORT:-80}:80"
     depends_on:
       backend:
         condition: service_healthy

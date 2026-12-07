@@ -274,6 +274,27 @@ docker compose ps
 
 > `<sunucu-ip>` ve SSH kullanıcı adı deploy'un yapıldığı ortama özeldir (bkz. `.github/workflows/ci-cd.yml` secrets). Loglar Docker'ın container log sürücüsünden okunur; ayrı bir log dosyasına yazılmaz.
 
+### HTTPS ve alan adı
+
+Sunucuda uygulama **https://haberbülteni.de** (punycode: `xn--haberblteni-yhb.de`) adresinden yayınlanır. HTTPS'i
+host'a kurulu **Caddy** sağlar: 80/443'ü o dinler, Let's Encrypt sertifikasını kendisi alıp yeniler ve istekleri
+frontend container'ına iletir. Bu yüzden sunucunun `.env`'inde `FRONTEND_PORT=127.0.0.1:8080` olmalıdır.
+
+```
+# /etc/caddy/Caddyfile
+xn--haberblteni-yhb.de, www.xn--haberblteni-yhb.de {
+    reverse_proxy 127.0.0.1:8080
+}
+# IP üzerinden düz HTTP (daily-health workflow'u http://<sunucu-ip>/api/health'i yoklar)
+http://77.42.89.136 {
+    reverse_proxy 127.0.0.1:8080
+}
+```
+
+Sunucu `.env`'inde ayrıca `CORS_ORIGINS` alan adını (punycode) içermeli ve `APP_PUBLIC_URL=https://xn--haberblteni-yhb.de`
+olmalıdır. `scripts/ensure_env.py` bu iki değeri yalnızca varsayılan/localhost iken IP'ye çevirir, elle girilen alan
+adını ezmez. Caddyfile değişince: `systemctl reload caddy`.
+
 ### Günlük Sağlık Raporu (Claude)
 
 `.github/workflows/daily-health.yml` sunucuyu **günde bir kez**, Berlin saatiyle 08:00'den sonraki ilk zamanlanmış
@@ -335,6 +356,7 @@ Aşağıdaki tablo öne çıkanlardır; tam liste `.env.example`'dadır. Contain
 | `POSTGRES_USER` | `bulten` | PostgreSQL kullanıcı adı (`db` servisine ve backend'in `DATABASE_URL`'ine enjekte edilir) |
 | `POSTGRES_PASSWORD` | `changeme` | PostgreSQL şifresi — **production'da güçlü bir değer olmalı** (deploy rastgele üretir) |
 | `POSTGRES_DB` | `bulten` | PostgreSQL veritabanı adı |
+| `FRONTEND_PORT` | `80` | Frontend container'ının host'ta yayınlandığı port (yalnızca docker compose okur). Önünde HTTPS reverse proxy (Caddy) olan sunucuda `127.0.0.1:8080` yapılır, bkz. [HTTPS ve alan adı](#https-ve-alan-adı) |
 | `DATABASE_URL` | `postgresql+psycopg2://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}` | Backend'in bağlandığı veritabanı — `db` servisine işaret eder, doğrudan override edilmez |
 | `APP_VERSION` | `2.0.0` | Uygulama sürümü (`/api/info`, arayüzde profil menüsü) — deploy'da CI otomatik ayarlar, bkz. [Sürümleme](#sürümleme) |
 | `DEBUG` | `false` | Debug modu (container'da her zaman `false`) |
